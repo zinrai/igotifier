@@ -11,6 +11,19 @@ A lightweight file watcher that executes commands on file changes. Built with Go
 - Verbose mode for debugging
 - Clean shutdown on SIGINT/SIGTERM
 
+## Install
+
+Download the binary for your architecture from the
+[releases](https://github.com/zinrai/igotifier/releases).
+`igotifier -version` prints which release it is.
+
+Release images are published as `ghcr.io/zinrai/igotifier`, with the binary
+at `/usr/local/bin/igotifier`. The image is for copying the binary out, such
+as from a Kubernetes init container into a volume shared with the container
+whose files it watches: `cp /usr/local/bin/igotifier <volume>/`. The binary is
+statically linked, so it runs in that container as is, and `-exec` runs there
+through its `sh`.
+
 ## Usage
 
 Basic usage:

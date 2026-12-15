@@ -1,44 +1,29 @@
-# Build stage
-FROM golang:1.24-bookworm AS builder
+FROM golang:1.27-trixie AS build
 
-WORKDIR /build
+# Supplied by the release workflow. Without them a build reports itself as dev,
+# which is what a build outside a release is.
+ARG VERSION=dev
+ARG COMMIT=none
+ARG DATE=unknown
 
-# Copy go mod files
+WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
+COPY *.go ./
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" \
+    -o /igotifier
 
-# Copy source code
-COPY main.go ./
+# debian:trixie-slim, not scratch: an init container needs cp to hand the
+# binary to the container it watches for, and -exec runs through sh. No
+# ca-certificates: igotifier makes no network connections.
+FROM debian:trixie-slim
 
-# Build the binary
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -ldflags="-w -s" \
-    -o igotifier \
-    main.go
+RUN useradd --no-create-home --uid 10001 --user-group igotifier
 
-# Runtime stage
-FROM debian:bookworm-slim
+COPY --from=build /igotifier /usr/local/bin/igotifier
 
-# Install ca-certificates for HTTPS support and basic shell utilities
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create non-root user
-RUN useradd -r -u 1001 -s /bin/false igotifier
-
-# Copy binary from builder
-COPY --from=builder /build/igotifier /usr/local/bin/igotifier
-
-# Make binary executable
-RUN chmod +x /usr/local/bin/igotifier
-
-# Switch to non-root user
 USER igotifier
 
-# Set entrypoint
-ENTRYPOINT ["igotifier"]
-
-# Default command shows help
-CMD ["-h"]
+ENTRYPOINT ["/usr/local/bin/igotifier"]
+CMD ["-version"]
